@@ -1,5 +1,12 @@
 import json
+import logging
+import io
+import os
+from hashlib import sha256
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+from quality import instante_utc, validar_colunas
 
 import pandas as pd
 import requests
@@ -15,19 +22,41 @@ from config import (
 from logging_config import configurar_logger
 
 
-logger = configurar_logger(__name__)
+logger = logging.getLogger(__name__)
 
-RAW_PATH.mkdir(parents=True, exist_ok=True)
+def _gravar_bruto(caminho: Path, conteudo: bytes) -> None:
+    """Não substitui um arquivo raw anterior por download incompleto."""
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    temporario = None
+    try:
+        with NamedTemporaryFile(dir=caminho.parent, delete=False) as arquivo:
+            temporario = Path(arquivo.name)
+            arquivo.write(conteudo)
+        os.replace(temporario, caminho)
+    finally:
+        if temporario is not None:
+            temporario.unlink(missing_ok=True)
 
-def extrair_municipios_ibge() -> Path:
+
+def extrair_municipios_ibge(
+    caminho_arquivo: Path | None = None, metricas: dict | None = None,
+) -> Path:
     
 
     url = IBGE_API_URL
-    caminho_arquivo = MUNICIPIOS_IBGE_RAW_PATH
+    caminho_arquivo = caminho_arquivo or MUNICIPIOS_IBGE_RAW_PATH
     logger.info("Iniciando extração dos municípios pela API do IBGE.")
 
     try:
+        if metricas is not None:
+            metricas["url_solicitada"] = url
+            metricas["requisicao_inicio_utc"] = instante_utc()
         resposta = requests.get(url, timeout=TIMEOUT_REQUISICAO)
+        if metricas is not None:
+            metricas["resposta_utc"] = instante_utc()
+            metricas["http_status"] = getattr(resposta, "status_code", None)
+            metricas["url_final"] = getattr(resposta, "url", None)
+            metricas["bytes_resposta"] = len(resposta.content)
         resposta.raise_for_status()
 
         if not resposta.content:
@@ -43,8 +72,12 @@ def extrair_municipios_ibge() -> Path:
         if not dados:
             raise ValueError("A API do IBGE não retornou municípios.")
 
-        with caminho_arquivo.open("w", encoding="utf-8") as arquivo:
-            json.dump(dados, arquivo, ensure_ascii=False, indent=4)
+        if metricas is not None:
+            metricas["registros"] = len(dados)
+        _gravar_bruto(caminho_arquivo, resposta.content)
+        if metricas is not None:
+            metricas["bytes_raw"] = caminho_arquivo.stat().st_size
+            metricas["sha256_raw"] = sha256(caminho_arquivo.read_bytes()).hexdigest()
 
         logger.info(
             "Extração dos municípios concluída. Registros recebidos: %s.",
@@ -91,7 +124,8 @@ def extrair_municipios_ibge() -> Path:
         ) from erro
 
 
-def baixar_csv(url: str, caminho_arquivo: Path, descricao: str) -> Path:
+def baixar_csv(url: str, caminho_arquivo: Path, descricao: str,
+               metricas: dict | None = None) -> Path:
     """Baixa um arquivo CSV e realiza validações básicas.
 
     Args:
@@ -109,15 +143,24 @@ def baixar_csv(url: str, caminho_arquivo: Path, descricao: str) -> Path:
     logger.info("Iniciando download: %s.", descricao)
 
     try:
+        if metricas is not None:
+            metricas["url_solicitada"] = url
+            metricas["requisicao_inicio_utc"] = instante_utc()
         resposta = requests.get(url, timeout=TIMEOUT_REQUISICAO)
+        if metricas is not None:
+            metricas["resposta_utc"] = instante_utc()
+            metricas["http_status"] = getattr(resposta, "status_code", None)
+            metricas["url_final"] = getattr(resposta, "url", None)
+            metricas["bytes_resposta"] = len(resposta.content)
         resposta.raise_for_status()
 
         if not resposta.content:
             raise ValueError(f"O download de {descricao} retornou vazio.")
 
-        caminho_arquivo.write_bytes(resposta.content)
-
-        dataframe_validacao = pd.read_csv(caminho_arquivo)
+        dataframe_validacao = pd.read_csv(
+            io.BytesIO(resposta.content), dtype={"codigo_ibge": "string", "siafi_id": "string"},
+            keep_default_na=False, na_values=[""]
+        )
 
         if dataframe_validacao.empty:
             raise ValueError(
@@ -128,6 +171,19 @@ def baixar_csv(url: str, caminho_arquivo: Path, descricao: str) -> Path:
             raise ValueError(
                 f"O arquivo de {descricao} não contém colunas válidas."
             )
+
+        validar_colunas(
+            dataframe_validacao,
+            ("codigo_ibge", "nome", "capital", "codigo_uf", "siafi_id", "ddd", "fuso_horario"),
+            descricao,
+        )
+
+        if metricas is not None:
+            metricas["registros"] = len(dataframe_validacao)
+        _gravar_bruto(caminho_arquivo, resposta.content)
+        if metricas is not None:
+            metricas["bytes_raw"] = caminho_arquivo.stat().st_size
+            metricas["sha256_raw"] = sha256(caminho_arquivo.read_bytes()).hexdigest()
 
         logger.info(
             "%s concluído. Registros recebidos: %s.",
@@ -205,18 +261,22 @@ def baixar_csv(url: str, caminho_arquivo: Path, descricao: str) -> Path:
         ) from erro
 
 
-def extrair_municipios_complementares() -> Path:
+def extrair_municipios_complementares(
+    caminho_arquivo: Path | None = None, metricas: dict | None = None,
+) -> Path:
     
     url = MUNICIPIOS_COMPLEMENTARES_URL
-    caminho_arquivo = MUNICIPIOS_COMPLEMENTARES_RAW_PATH
+    caminho_arquivo = caminho_arquivo or MUNICIPIOS_COMPLEMENTARES_RAW_PATH
 
     return baixar_csv(
         url=url,
         caminho_arquivo=caminho_arquivo,
         descricao="base complementar de municípios brasileiros",
+        metricas=metricas,
     )
 
 
 if __name__ == "__main__":
+    configurar_logger(__name__)
     extrair_municipios_ibge()
     extrair_municipios_complementares()

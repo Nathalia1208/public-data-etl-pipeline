@@ -1,5 +1,8 @@
 import json
+import logging
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+import os
 
 import pandas as pd
 
@@ -11,12 +14,10 @@ from config import (
     PROCESSED_PATH,
 )
 from logging_config import configurar_logger
+from quality import validar_colunas as validar_schema, validar_municipios
 
 
-logger = configurar_logger(__name__)
-
-PROCESSED_PATH.mkdir(parents=True, exist_ok=True)
-
+logger = logging.getLogger(__name__)
 
 def validar_arquivo(caminho_arquivo: Path, descricao: str) -> None:
     """Valida se um arquivo existe e possui conteúdo.
@@ -57,22 +58,31 @@ def validar_colunas(
         ValueError: Quando uma ou mais colunas obrigatórias estão ausentes.
     """
 
-    colunas_ausentes = [
-        coluna
-        for coluna in colunas_obrigatorias
-        if coluna not in dataframe.columns
-    ]
-
-    if colunas_ausentes:
-        raise ValueError(
-            f"Colunas obrigatórias ausentes em {descricao}: "
-            f"{colunas_ausentes}"
-        )
+    validar_schema(dataframe, tuple(colunas_obrigatorias), descricao)
 
 
-def transformar_municipios() -> Path:
-    caminho_json = MUNICIPIOS_IBGE_RAW_PATH
-    caminho_saida = MUNICIPIOS_IBGE_PROCESSED_PATH
+def _salvar_csv(dataframe: pd.DataFrame, caminho_saida: Path) -> None:
+    """Grava o CSV somente após a validação, substituindo-o por arquivo completo."""
+    caminho_saida.parent.mkdir(parents=True, exist_ok=True)
+    temporario = None
+    try:
+        with NamedTemporaryFile(mode="w", encoding="utf-8", newline="",
+                                suffix=".csv", dir=caminho_saida.parent,
+                                delete=False) as arquivo:
+            temporario = Path(arquivo.name)
+            dataframe.to_csv(arquivo, index=False)
+        os.replace(temporario, caminho_saida)
+    finally:
+        if temporario is not None:
+            temporario.unlink(missing_ok=True)
+
+
+def transformar_municipios(
+    caminho_json: Path | None = None, caminho_saida: Path | None = None,
+    metricas: dict | None = None,
+) -> Path:
+    caminho_json = caminho_json or MUNICIPIOS_IBGE_RAW_PATH
+    caminho_saida = caminho_saida or MUNICIPIOS_IBGE_PROCESSED_PATH
 
     logger.info("Iniciando transformação dos municípios do IBGE.")
 
@@ -125,34 +135,8 @@ def transformar_municipios() -> Path:
         dataframe = dataframe[list(colunas_desejadas.keys())].copy()
         dataframe = dataframe.rename(columns=colunas_desejadas)
 
-        dataframe["id_municipio"] = pd.to_numeric(
-            dataframe["id_municipio"],
-            errors="coerce",
-        ).astype("Int64")
-
-        ids_nulos = int(dataframe["id_municipio"].isna().sum())
-
-        if ids_nulos > 0:
-            raise ValueError(
-                f"Foram encontrados {ids_nulos} códigos de município inválidos."
-            )
-
-        registros_duplicados = int(
-            dataframe["id_municipio"].duplicated().sum()
-        )
-
-        if registros_duplicados > 0:
-            logger.warning(
-                "Foram encontrados %s códigos de município duplicados "
-                "na base do IBGE.",
-                registros_duplicados,
-            )
-
-        dataframe.to_csv(
-            caminho_saida,
-            index=False,
-            encoding="utf-8",
-        )
+        dataframe = validar_municipios(dataframe, "IBGE", ibge=True, metricas=metricas)
+        _salvar_csv(dataframe, caminho_saida)
 
         logger.info(
             "Transformação dos municípios concluída. Registros tratados: %s.",
@@ -186,11 +170,14 @@ def transformar_municipios() -> Path:
         ) from erro
 
 
-def transformar_municipios_complementares() -> Path:
+def transformar_municipios_complementares(
+    caminho_csv: Path | None = None, caminho_saida: Path | None = None,
+    metricas: dict | None = None,
+) -> Path:
     
 
-    caminho_csv = MUNICIPIOS_COMPLEMENTARES_RAW_PATH
-    caminho_saida = MUNICIPIOS_COMPLEMENTARES_PROCESSED_PATH
+    caminho_csv = caminho_csv or MUNICIPIOS_COMPLEMENTARES_RAW_PATH
+    caminho_saida = caminho_saida or MUNICIPIOS_COMPLEMENTARES_PROCESSED_PATH
 
     logger.info(
         "Iniciando transformação da base complementar de municípios."
@@ -202,7 +189,10 @@ def transformar_municipios_complementares() -> Path:
             descricao="base complementar de municípios",
         )
 
-        dataframe = pd.read_csv(caminho_csv)
+        dataframe = pd.read_csv(
+            caminho_csv, dtype={"codigo_ibge": "string", "siafi_id": "string"},
+            keep_default_na=False, na_values=[""]
+        )
 
         if dataframe.empty:
             raise ValueError(
@@ -228,35 +218,10 @@ def transformar_municipios_complementares() -> Path:
         dataframe = dataframe[list(colunas_desejadas.keys())].copy()
         dataframe = dataframe.rename(columns=colunas_desejadas)
 
-        dataframe["id_municipio"] = pd.to_numeric(
-            dataframe["id_municipio"],
-            errors="coerce",
-        ).astype("Int64")
-
-        ids_nulos = int(dataframe["id_municipio"].isna().sum())
-
-        if ids_nulos > 0:
-            raise ValueError(
-                f"Foram encontrados {ids_nulos} códigos de município inválidos "
-                "na base complementar."
-            )
-
-        registros_duplicados = int(
-            dataframe["id_municipio"].duplicated().sum()
-        )
-
-        if registros_duplicados > 0:
-            logger.warning(
-                "Foram encontrados %s códigos de município duplicados "
-                "na base complementar.",
-                registros_duplicados,
-            )
-
-        dataframe.to_csv(
-            caminho_saida,
-            index=False,
-            encoding="utf-8",
-        )
+        dataframe = validar_municipios(dataframe, "complementar", ibge=False, metricas=metricas)
+        if metricas is not None and any(metricas["atributos_complementares_nulos"].values()):
+            logger.warning("Atributos complementares nulos: %s", metricas["atributos_complementares_nulos"])
+        _salvar_csv(dataframe, caminho_saida)
 
         logger.info(
             "Transformação da base complementar concluída. "
@@ -302,5 +267,6 @@ def transformar_municipios_complementares() -> Path:
 
 
 if __name__ == "__main__":
+    configurar_logger(__name__)
     transformar_municipios()
     transformar_municipios_complementares()

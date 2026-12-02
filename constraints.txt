@@ -1,0 +1,10 @@
+# Dependências transitivas verificadas no .venv Windows (Python 3.13.7).
+# Instalar junto com requirements.txt: -r requirements.txt -c constraints.txt.
+# Não é uma prova de instalação em Linux; validar a resolução em cada plataforma.
+numpy==2.5.5
+python-dateutil==4.0.0
+tzdata==2026.6
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.20
+urllib3==2.8.0

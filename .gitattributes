@@ -1,0 +1,12 @@
+# Aplicar apenas em novos arquivos/edições; não renormalizar o histórico nesta etapa.
+* text=auto
+*.py text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+*.parquet binary
+*.db binary
+*.duckdb binary

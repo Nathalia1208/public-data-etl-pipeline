@@ -1,4 +1,6 @@
 from pathlib import Path
+import os
+import re
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -35,9 +37,14 @@ IBGE_API_URL = (
     "https://servicodados.ibge.gov.br/api/v1/localidades/municipios"
 )
 
+MUNICIPIOS_COMPLEMENTARES_REF = os.environ.get("MUNICIPIOS_COMPLEMENTARES_REF", "main")
+if MUNICIPIOS_COMPLEMENTARES_REF != "main" and not re.fullmatch(
+    r"[0-9a-fA-F]{40}", MUNICIPIOS_COMPLEMENTARES_REF
+):
+    raise ValueError("MUNICIPIOS_COMPLEMENTARES_REF deve ser 'main' ou um commit SHA de 40 caracteres")
 MUNICIPIOS_COMPLEMENTARES_URL = (
-    "https://raw.githubusercontent.com/"
-    "kelvins/Municipios-Brasileiros/main/csv/municipios.csv"
+    "https://raw.githubusercontent.com/kelvins/Municipios-Brasileiros/"
+    f"{MUNICIPIOS_COMPLEMENTARES_REF}/csv/municipios.csv"
 )
 
 TIMEOUT_REQUISICAO = 30

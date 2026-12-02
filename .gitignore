@@ -2,16 +2,40 @@ __pycache__/
 *.pyc
 
 venv/
+.venv/
+venv-*/
+.venv-*/
 .env/
+.env
+.env.*
+!.env.example
 
 *.db
+*.db.wal
+*.duckdb
+*.duckdb.wal
+*.parquet
 
 data/raw/
 data/processed/
 data/curated/
+data/generations/
+data/current.json
+data/publisher.lock
 
 .vscode/
+.obsidian/
+/docs-private/
 logs/
+
+*.tmp
+*.bak
+*.swp
+*~
+*.pem
+*.key
+credentials*.json
+secrets*.json
 
 .DS_Store
 Thumbs.db

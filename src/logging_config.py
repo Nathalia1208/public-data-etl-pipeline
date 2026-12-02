@@ -1,13 +1,11 @@
 import logging
 from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 from config import LOG_FILE, LOG_LEVEL, LOGS_PATH
 
 
-LOGS_PATH.mkdir(parents=True, exist_ok=True)
-
-
-def configurar_logger(nome: str) -> logging.Logger:
+def configurar_logger(nome: str, arquivo: "Path | None" = None) -> logging.Logger:
     """Configura um logger para terminal e arquivo.
 
     Args:
@@ -19,8 +17,13 @@ def configurar_logger(nome: str) -> logging.Logger:
 
     logger = logging.getLogger(nome)
 
-    if logger.handlers:
+    destino = arquivo or LOG_FILE
+    arquivos = [handler for handler in logger.handlers if isinstance(handler, RotatingFileHandler)]
+    if len(arquivos) == 1 and len(logger.handlers) == 2 and arquivos[0].baseFilename == str(destino.resolve()):
         return logger
+    for handler in logger.handlers[:]:
+        logger.removeHandler(handler)
+        handler.close()
 
     nivel_log = getattr(logging, LOG_LEVEL.upper(), logging.INFO)
 
@@ -36,8 +39,9 @@ def configurar_logger(nome: str) -> logging.Logger:
     console_handler.setLevel(nivel_log)
     console_handler.setFormatter(formato)
 
+    destino.parent.mkdir(parents=True, exist_ok=True)
     file_handler = RotatingFileHandler(
-        LOG_FILE,
+        destino,
         maxBytes=1_000_000,
         backupCount=3,
         encoding="utf-8",
