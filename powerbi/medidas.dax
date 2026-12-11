@@ -1,0 +1,69 @@
+// MODELOS de medidas DAX: criar UMA por vez em Modelagem > Nova medida.
+// Sem dados embutidos. Formatar taxas como porcentagem (não multiplicar por 100).
+// Nomes coincidem com as consultas M. Resultados globais do Desktop foram
+// informados pela responsável e conferidos no DuckDB read_only; não altere PBIP.
+// As 17 definições existentes são preservadas: 15 indicadores e 2 diagnósticos
+// auxiliares (Ranking UF (selecao), Excedentes no modelo).
+
+Municipios = DISTINCTCOUNT('Municipios'[id_municipio])
+
+Com complemento =
+COALESCE(CALCULATE([Municipios], 'Municipios'[tem_complemento] = TRUE()), 0)
+
+Sem complemento = [Municipios] - [Com complemento]
+
+Cobertura (%) = DIVIDE([Com complemento], [Municipios])
+
+// Remove filtros explícitos de região/UF; com outros filtros ainda ativos,
+// o denominador deixa de ser o total do SQL 06 (conferir sem outros filtros).
+Participacao Brasil (%) =
+DIVIDE([Municipios],
+    CALCULATE([Municipios], REMOVEFILTERS('Municipios'[regiao],
+        'Municipios'[uf], 'Municipios'[sigla_uf])))
+
+// Mantém filtro de região, remove UF; conferir SQL 06 sem outros filtros.
+Participacao regiao (%) =
+DIVIDE([Municipios],
+    CALCULATE([Municipios], REMOVEFILTERS('Municipios'[uf],
+        'Municipios'[sigla_uf])))
+
+// Ranking relativo às UFs selecionadas; Skip replica RANK SQL em empates
+// somente sem filtros geográficos/atributos adicionais.
+Ranking UF (selecao) =
+RANKX(ALLSELECTED('Municipios'[sigla_uf]), [Municipios], , DESC, Skip)
+
+Marcador capital 1 =
+CALCULATE([Municipios], 'Municipios'[tem_complemento] = TRUE(),
+    'Municipios'[capital] = 1)
+
+DDDs distintos = DISTINCTCOUNTNOBLANK('Municipios'[ddd])
+
+Fusos distintos = DISTINCTCOUNTNOBLANK('Municipios'[fuso_horario])
+
+Com SIAFI preenchido =
+CALCULATE([Municipios], FILTER('Municipios',
+    'Municipios'[tem_complemento] = TRUE() &&
+    NOT ISBLANK('Municipios'[siafi_id]) &&
+    LEN(TRIM('Municipios'[siafi_id])) > 0))
+
+Completude SIAFI (%) = DIVIDE([Com SIAFI preenchido], [Com complemento])
+
+// Qualidade: coluna M calculada antes do modelo, com comparação ordinal.
+// NULL significa ausência de match ou de um dos nomes; texto vazio não é NULL.
+Nomes comparaveis =
+COALESCE(CALCULATE([Municipios],
+    NOT ISBLANK('Municipios'[nome_divergente])), 0)
+
+Nomes divergentes =
+COALESCE(CALCULATE([Municipios],
+    'Municipios'[nome_divergente] = TRUE()), 0)
+
+Nomes divergentes (%) = DIVIDE([Nomes divergentes], [Nomes comparaveis])
+
+// Tabela desconectada: exclusivos da complementar não têm UF IBGE; KPI GLOBAL.
+Complementares sem IBGE (global) =
+COALESCE(CALCULATE(DISTINCTCOUNT('ControleQualidade'[id_municipio]),
+    REMOVEFILTERS('ControleQualidade'),
+    'ControleQualidade'[status_chave] = "so_complementar"), 0)
+
+Excedentes no modelo = COUNTROWS('Municipios') - [Municipios]

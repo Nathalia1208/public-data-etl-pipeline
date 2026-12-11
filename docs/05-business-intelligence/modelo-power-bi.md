@@ -1,15 +1,16 @@
-# Modelo Power BI — desenho inicial, não implementado
+# Modelo Power BI — implementação local e limites
 
-[Central](../index.md) · [Indicadores](perguntas-e-indicadores.md) · [Qualidade](../03-dados/qualidade-de-dados.md)
+[Central](../index.md) · [Dashboard](dashboard.md) · [Inventário das 50 medidas](inventario-medidas.md) · [Guia histórico 06.1](guia-modelagem-06-1.md)
 
-**Primeira versão:** uma tabela de municípios derivada de `municipios_consolidados`, com grão **proposto** de um registro por `id_municipio`. Importar dados validados e preferir medidas a colunas calculadas quando possível. Relações 1:1 ou 1:N **não devem ser declaradas** sem validar unicidade. Uma dimensão UF/região pode ser criada depois, se melhorar filtros e reutilização; a tabela única é suficiente para começar.
+**Implementado e aprovado visual/funcionalmente na Fase 6:** Power Query M importa Parquet consolidado por UF e CSV complementar de chaves da **mesma coleta isolada corrigida**; `Municipios` tem grão de um `id_municipio`, e `ControleQualidade` é desconectada para examinar exclusivos da fonte complementar. O PBIP permanece local e ignorado. Não há leitura automática de `data/current.json`; o DuckDB histórico é referência SQL em modo `read_only`, não fonte de atualização do PBIP.
 
-**Cobertura de integração:** para medir correspondência de modo robusto, conferir chaves da complementar antes de gerar uma flag `tem_complemento` (proposta) na tabela ou construir tabela de controle por ID; não inferir match por `capital` ou `municipio_complementar` nulos. Considerar uma tabela separada de resultados de qualidade se houver execução identificada; atualmente as métricas retornam só da função e são logadas.
+| Objeto | Contrato/uso | Limite |
+| --- | --- | --- |
+| `Municipios` | Chave municipal, geografia, atributos complementares, `tem_complemento` por existência da chave direita; `siafi_id` é **texto** para preservar zeros iniciais. | LEFT JOIN mantém universo IBGE; atributos nulos não comprovam ausência de match. |
+| `ControleQualidade` | Chaves complementares isoladas, sem relacionamento físico; suporta anti-join inverso e medida global de excedentes. | Não aplicar automaticamente filtros da tabela `Municipios` sobre a tabela desconectada. |
+| Power Query M | Nome divergente comparado ordinalmente antes de carregar; distingue não comparável. | Diferença de grafia não implica erro oficial. |
+| DAX de apresentação | 17 medidas de base + 33 V2, incluindo narrativas dinâmicas e três colunas auxiliares de busca/status. | Aceite no Desktop e 11 testes sintéticos BI não certificam as 50 medidas sob todas as combinações de filtros. |
 
-**Possíveis medidas após aprovação do grão:** `Municipios = DISTINCTCOUNT(Municipios[id_municipio])`; `Com complemento = contagem distinta de IDs IBGE cuja chave existe na complementar`; `Cobertura (%) = DIVIDE([Com complemento], [Municipios])`. São fórmulas conceituais; nomes e DAX finais dependem da modelagem validada. Separar número de linhas, número de IDs e número de grupos duplicados.
+**Cobertura:** calcular match por chave, não por `capital` ou nome nulo; [SQL 07 e anti-joins](../../sql/README.md) reconciliam as duas direções. Totais de 5.571 IDs, 27 UFs, 5 regiões, 32 grafias ordinais divergentes e 998 códigos SIAFI com zero inicial são **históricos** daquela coleta; nunca constantes de medidas ou previsão para nova fonte.
 
-**Novas fontes:** se houver estatística anual municipal, criar fato por `id_municipio` + período e dimensão de tempo, mantendo ano e unidade explícitos. Não juntar temporalidades incompatíveis nem multiplicar fatos pela tabela cadastral.
-
-**Conexão e versionamento:** verificar na instalação local se a importação do Parquet particionado ou a conexão ao DuckDB atende à atualização; documentar procedimento escolhido. O formato PBIP pode favorecer revisão em Git por armazenar partes do projeto como texto, mas depende da versão do Power BI Desktop e da estrutura gerada. Verificar suporte, arquivos a ignorar e funcionamento antes de adotá-lo. Nenhum PBIP existe neste repositório por enquanto.
-
-**Aceite:** IDs únicos no modelo, tipos/domínios conferidos, medidas conciliadas com SQL no DuckDB e sem dupla contagem após filtros.
+**Reprodução e privacidade:** os [templates M/DAX públicos](../../powerbi/medidas.dax) registram o ponto de partida 06.1; o inventário V2 documenta nomes e funções, **não** publica o TMDL/PBIP privado. Parâmetros M locais e cache não devem ser versionados ou expostos. Para dados anuais futuros, modelar fato por chave+período e dimensão temporal, após verificar fonte, licença e grão; não somar cadastros como série temporal.

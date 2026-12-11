@@ -4,6 +4,8 @@
 
 **Implementada e testada apenas com dados sintéticos Windows. Nenhuma geração real foi publicada.** A Etapa 04.3 foi aceita pela responsável; as duas coletas antigas sob `data/processed/isolated-runs/` continuam históricas e não são importadas automaticamente.
 
+**Atualização após 07.1:** o CI Ubuntu executou os testes offline com sucesso; a auditoria confirmou que o PBIP final usa uma coleta corrigida **isolada**, não resolve `data/current.json`. A seleção geracional continua comprovada somente em cenários sintéticos e não é uma transação global/crash-safe. [Arquitetura e fluxos Mermaid](../02-arquitetura/arquitetura-atual.md).
+
 ## Layout e contrato do leitor
 
 ```text

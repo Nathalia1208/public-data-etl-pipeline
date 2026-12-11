@@ -1,22 +1,26 @@
-# Arquitetura proposta — parcialmente implementada
+# Evolução da arquitetura — não confundir com a implementação
 
-[Central](../index.md) · [Arquitetura atual](arquitetura-atual.md) · [Roadmap](../01-planejamento/roadmap.md)
+[Central](../index.md) · [Arquitetura implementada](arquitetura-atual.md) · [Publicação coordenada](../04-engenharia/publicacao-coordenada.md)
 
-Manter Python/Pandas/DuckDB/Parquet. **Implementado até 04.5:** contratos de qualidade, JSON Lines, testes offline, gerações com seleção por `current.json` (apenas sintéticos) e [workflow CI Ubuntu](../04-engenharia/integracao-continua.md) ainda sem execução remota. **Proposto:** validar resultado Linux real, leitor BI, durabilidade/crash e retenção; não há publicação globalmente atômica, dados reais sob o novo layout ou Power BI. [Arquitetura vigente](arquitetura-atual.md).
+**Já implementado:** Python/Requests/Pandas, contratos de qualidade, DuckDB/SQL, Parquet, logs de texto e JSONL, gerações selecionáveis por ponteiro, testes sintéticos offline, CI Ubuntu executado com sucesso e PBIP local aprovado visual e funcionalmente pela responsável. A [arquitetura vigente](arquitetura-atual.md) descreve o fluxo, não esta lista de evolução.
+
+**Ainda por demonstrar ou construir:**
+
+1. Autorizar e testar uma execução **real** no layout geracional (inclusive Linux quando relevante); não importar automaticamente as duas coletas históricas isoladas.
+2. Conectar um leitor BI que resolva e valide `data/current.json` e mantenha a geração escolhida durante uma leitura completa. Hoje o PBIP aponta manualmente para arquivos de uma coleta isolada; não há atualização automática nem CD.
+3. Estudar falhas abruptas, sincronização/durabilidade do filesystem, concorrência entre leitores e publicadores e locks em rede antes de alegar operação crash-safe ou multi-host.
+4. Definir retenção/limpeza de candidatos e backups sem apagar evidências ou invalidar referências; formalizar recuperação de lock órfão.
+5. Conciliar cenários adicionais de DAX sob combinações de filtros, acessibilidade, versão/licença do visual HTML e geometrias; um aceite manual do dashboard não certifica todos os cálculos.
+6. Confirmar termos de redistribuição do IBGE e licença do repositório antes de publicar dados/artefatos derivados. Fontes socioeconômicas ou séries temporais exigiriam período, grão, chave e licença próprios.
 
 ```mermaid
 flowchart LR
-  F["IBGE + CSV complementar"] --> E["Extrair e registrar URL/data/proveniência"]
-  E --> R["Raw: entradas identificáveis por execução, se necessário"]
-  R --> T["Transformar: tipos e domínios definidos"]
-  T --> Q{"Contratos e testes aprovados?"}
-  Q -- não --> ERR["Erro registrado; não publicar novo conjunto"]
-  Q -- sim --> D[("DuckDB: origem + consolidado com grão conferido")]
-  D --> P["Parquet: substituição controlada e conferência"]
-  P --> BI["Power BI: medidas reconciliadas"]
-  Q --> RES["Resumo datado de qualidade"]
+  G["Gerações validadas · já implementado"] --> R["Leitor geracional BI · futuro"]
+  R --> B["Atualização controlada do BI · futuro"]
+  T["Testes offline + CI · executados"] --> V["Testes reais Linux e falhas abruptas · futuros"]
+  P["PBIP local aprovado · já existe"] --> B
+  L["Termos das fontes e licença · pendentes"] --> PUB["Publicação pública autorizada · futura"]
+  V --> PUB
 ```
 
-**Decisões ainda abertas:** durabilidade e lock em filesystem de rede, política de retenção, leitura BI por geração; duplicados bloqueiam e cobertura não tem limiar arbitrário aprovado. Ver [contrato](../03-dados/qualidade-de-dados.md) e [publicação coordenada](../04-engenharia/publicacao-coordenada.md).
-
-**Critério de aceite da evolução:** entrada idêntica produz conjunto lógico idêntico em reexecução; falha não publica resultado parcial; unicidade, tipos, nulos e cobertura têm evidência; medidas do BI conferem com SQL. Histórico e incremental só entram com fonte/período e motivação de uso.
+**Critério para alegações futuras:** registrar entrada, versão, saída, cenários de falha e evidência antes de chamar uma execução reproduzível, uma atualização automática ou uma publicação transacional. Ausência de duplicatas bloqueia a carga; cobertura abaixo de 100% é medida e investigada, não reprovada por limiar inventado.

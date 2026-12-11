@@ -11,8 +11,8 @@ Status manual: **concluída** = evidência disponível; **em revisão** = entreg
 - **Dependências:** Python, rede e repositório local.
 - **Entregáveis:** instruções de preparação e versões efetivamente utilizadas.
 - **Aceite:** nova instalação segue instruções e consegue validar importação/ambiente; não exige afirmar execução do pipeline.
-- **Checklist:** [x] Python 3.13.7 registrado · [x] Dependências instaladas/importadas em `.venv` · [x] `pip check` sem conflitos · [x] Duas coletas isoladas históricas · [x] [Instalação limpa em venv separada Windows](../04-engenharia/reprodutibilidade.md) · [ ] Reprodução Linux/outra máquina.
-- **Status:** parcial; instalação limpa nesta máquina Windows verificada, portabilidade Linux não demonstrada.
+- **Checklist:** [x] Python 3.13.7 registrado · [x] Dependências instaladas/importadas em `.venv` · [x] `pip check` sem conflitos · [x] Duas coletas isoladas históricas · [x] [Instalação limpa em venv separada Windows](../04-engenharia/reprodutibilidade.md) · [x] Instalação/testes offline CI Ubuntu · [ ] ETL real Linux/outra máquina.
+- **Status:** parcial; instalação limpa Windows e CI Ubuntu offline verificados, ETL real Linux não demonstrado.
 
 **Etapa 04.2:** dependências diretas fixadas em `requirements.txt`, transitivas em `constraints.txt`; instalar com `.\.venv\Scripts\python.exe -m pip install -r requirements.txt -c constraints.txt`. Uma venv nova temporária, separada da principal, validou versões/imports, `pip check` e 24 testes offline; removida após a verificação. Comandos antigos sem constraints são históricos. [Comandos atuais e limites](../04-engenharia/reprodutibilidade.md).
 
@@ -64,35 +64,35 @@ As quatro distribuições e versões efetivas foram verificadas na venv principa
 - **Dependências:** contrato da Fase 3; testes sintéticos podem começar em paralelo.
 - **Entregáveis:** suíte de testes e procedimento de execução reprodutível.
 - **Aceite:** casos sintéticos de sucesso, erro, reexecução e seleção anterior passam; leitores resolvem uma referência por geração; não prometer recuperação absoluta após crash.
-- **Checklist:** [x] 04.2: instalação limpa Windows · [x] 04.3: aceite explícito · [x] 04.4: gerações, lock/recuperação testados com sintéticos e aceite da responsável · [x] 04.5: [workflow Ubuntu offline](../04-engenharia/integracao-continua.md) criado e revisão pontual local · [ ] Workflow efetivamente versionado/executado no GitHub · [ ] Resultado Linux analisado · [ ] Aceite final da Fase 4.
-- **Status:** **em andamento**; 04.4 e 04.5 aceitas localmente, CI remoto/Linux e aceite final da Fase 4 pendentes. Sem publicação real de gerações. [Fluxo/limites](../04-engenharia/publicacao-coordenada.md) · [Testes](../04-engenharia/testes-e-validacao.md).
+- **Checklist:** [x] 04.2: instalação limpa Windows · [x] 04.3: aceite explícito · [x] 04.4: seleção e recuperação testadas com sintéticos · [x] 04.5: [CI Ubuntu offline](../04-engenharia/integracao-continua.md), 41 testes e `pip check` aprovados no GitHub no commit `4f1c19a` · [x] Aceite explícito da responsável na Etapa 05.1.
+- **Status:** **concluída por aceite da responsável**; workflow Ubuntu offline validado, sem afirmar execução real do ETL em Linux, publicação de gerações reais ou durabilidade global. Aviso de descontinuação Node.js 20 nas actions permanece como manutenção futura. [Fluxo/limites](../04-engenharia/publicacao-coordenada.md) · [CI](../04-engenharia/integracao-continua.md).
 
 ## Fase 5 — Análise exploratória
 
 - **Objetivo:** compreender distribuição, completude e limites das fontes.
 - **Atividades:** consultas e visualizações exploratórias, comparação de nomes/códigos, registro de achados com data.
 - **Dependências:** dados verificados nas Fases 3 e 4.
-- **Entregável:** [plano e primeiros resultados de EDA](../03-dados/analise-exploratoria.md); [consultas datadas](../03-dados/perfilamento-2026-12-01.md).
+- **Entregável:** [plano e método público de EDA](../03-dados/analise-exploratoria.md), [SQL numerado 01–10](../../sql/README.md) e [definições dos KPIs](../05-business-intelligence/perguntas-e-indicadores.md); evidências reais somente em `docs-private/` (local, ignorado pelo Git).
 - **Aceite:** cada observação tem fonte, data, consulta reproduzível e limitação; sem estatística inventada.
-- **Checklist:** [x] Distribuições, nulos e duplicados preliminares · [x] Achados e limites de uma coleta registrados · [ ] EDA completa revisada.
-- **Status:** parcial; exploração preliminar solicitada na Etapa 03.4, sem concluir a Fase 5.
+- **Checklist:** [x] 05.1 aceita · [x] 05.2: rankings/participação, cobertura bidirecional, nomes, completude e domínios exploratórios em SQL `read_only` · [x] Nove reconciliações com 05.1 e evidências reais privadas · [x] Fórmulas/grão/limites dos KPIs das quatro páginas **inicialmente propostas** (o dashboard final tem cinco páginas) · [x] Aceite explícito e encerramento da Fase 5 pela responsável na Etapa 06.1.
+- **Status:** **concluída por aceite da responsável** no escopo da EDA sobre a segunda coleta; sem declarar semântica oficial de capital/DDD/fuso, histórico temporal ou ETL real Linux.
 
 ## Fase 6 — Business Intelligence
 
 - **Objetivo:** responder perguntas geográficas e de qualidade com modelo correto.
 - **Atividades:** conectar dados validados, modelar, criar medidas, páginas e conferir filtros contra SQL.
 - **Dependências:** perfil dos dados, contrato e EDA revisados.
-- **Entregável:** [dashboard](../05-business-intelligence/dashboard.md) e documentação do modelo.
+- **Entregável:** [guia de modelagem 06.1](../05-business-intelligence/guia-modelagem-06-1.md) e PBIP local com cinco páginas, mapa por UF e cinco cards HTML; a [documentação pública do dashboard](../05-business-intelligence/dashboard.md) foi atualizada na Fase 7, sem distribuir o PBIP.
 - **Aceite:** contagens reconciliadas com DuckDB, sem dupla contagem, data/fonte/limitações visíveis.
-- **Checklist:** [ ] Modelo · [ ] Medidas · [ ] Páginas · [ ] Reconciliação.
-- **Status:** pendente.
+- **Checklist:** [x] 06.1: fontes, M/DAX e tabelas preparados · [x] PBIP local e importação no Desktop confirmados pela responsável · [x] Contagens globais e nomes reconciliados (flag ordinal M: 32) · [x] Cinco páginas, mapa, filtros e interações aprovados visual e funcionalmente pela responsável · [ ] Certificação exaustiva das 50 medidas sob todas as combinações de filtros (fora do aceite visual).
+- **Status:** **Fase 6 aprovada visual e funcionalmente pela responsável no Desktop**; PBIP definitivo privado/ignorado. A reconciliação inicial de 06.1 permanece histórica: 5.571 IDs, 27 UFs, 5 regiões, 100% de cobertura por chave e 32 divergências ordinais naquela coleta. Auditoria estática posterior identificou 50 medidas, 5 páginas, 146 visuais, 23 segmentações dropdown e 5 cards HTML, sem nova execução do ETL. Não afirmar certificação independente de cada cálculo sob filtros nem semântica oficial de atributos heurísticos. [Guia e reconciliação](../05-business-intelligence/guia-modelagem-06-1.md).
 
 ## Fase 7 — Publicação e portfólio
 
 - **Objetivo:** apresentar trabalho reproduzível e comunicável.
 - **Atividades:** revisar README/licença, documentação e segurança; publicar repositório e narrativa profissional baseada em evidência.
-- **Dependências:** entregas anteriores aceitas; licença e termos das fontes verificados.
-- **Entregáveis:** [plano GitHub](../06-portfolio/publicacao-github.md) e [plano LinkedIn](../06-portfolio/publicacao-linkedin.md).
+- **Dependências:** entregas anteriores aceitas; MIT autoral aprovada e escopo das fontes identificado. Esclarecimento adicional é necessário antes de incluir dumps, tabelas reais ou imagens.
+- **Entregáveis:** [plano GitHub](../06-portfolio/publicacao-github.md), [plano LinkedIn](../06-portfolio/publicacao-linkedin.md), [créditos e licenças de terceiros](../06-portfolio/creditos-fontes-e-licencas.md) e [MIT autoral](../../LICENSE).
 - **Aceite:** instruções testadas, riscos honestos, links funcionais, nenhum arquivo local ou segredo publicado.
-- **Checklist:** [ ] Revisão técnica · [ ] GitHub · [ ] LinkedIn.
-- **Status:** pendente.
+- **Checklist:** [x] 07.1: backup integral local com hashes SHA-256 e auditoria PBIR/TMDL/recursos; 41 testes offline, 11 testes sintéticos BI e `pip check` aprovados · [x] Inventário preliminar de Git, licenças e itens sensíveis · [x] 07.2: documentação de arquitetura, BI e limites consolidada em `docs/` · [x] 07.5: inventário visual privado aprovado · [x] 07.6.1: auditoria de licenças aprovada e MIT autoral autorizada · [x] 07.6.2: LICENSE, README e créditos preparados · [ ] Aprovação do conjunto público sem dados ou caminhos privados · [ ] GitHub · [ ] LinkedIn.
+- **Status:** **07.6.2 em preparação**, sem publicação, commit ou push nesta etapa. A MIT do projeto cobre código/documentação autorais, não dados ou recursos de terceiros. Fonte complementar sob sua própria MIT (aviso/licença em cópias ou partes substanciais); Natural Earth em domínio público, generalizada e não oficial. A documentação da API IBGE consultada não apresenta licença expressa para republicar o dump integral; manter dados reais fora do Git e avaliar agregados individualmente. PBIP privado, backups, cinco capturas e PNGs/SVGs permanecem locais. A edição do visual HTML ainda precisa ser confirmada antes de distribuir o PBIP.

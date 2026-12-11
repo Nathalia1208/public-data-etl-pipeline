@@ -22,7 +22,7 @@ Em 2026-12-01, `./.venv` principal no Windows: **Python 3.13.7**, `pip check`: `
 
 `pip` 25.2 está presente nos dois ambientes como **ferramenta de instalação**, não em `requirements.txt` nem `constraints.txt`. Comparação de `pip list --format=freeze`: as onze bibliotecas da aplicação e a versão de pip coincidiram. Os quatro imports retornaram as versões esperadas. O `pip install` utilizou pacotes em cache conforme a saída do instalador; isso não demonstra disponibilidade futura de pacotes/rodas no índice.
 
-**Diferenças conceituais:** *dependência direta* é escolhida explicitamente pelo projeto; *transitiva* é exigida por uma direta. `requirements.txt` pede **instalação** das quatro diretas fixadas. `constraints.txt` **limita a versão** das transitivas durante a resolução, mas sozinho não solicita sua instalação. Um pin controla a resolução de versões, não congela sistema operacional, ABI, disponibilidade de wheels nem as fontes externas. A instalação Linux **ainda não foi validada** e `tzdata` pode ser resolvido conforme marcadores de plataforma; confirmar antes de declarar suporte Windows/Linux ou CI multiplataforma.
+**Diferenças conceituais:** *dependência direta* é escolhida explicitamente pelo projeto; *transitiva* é exigida por uma direta. `requirements.txt` pede **instalação** das quatro diretas fixadas. `constraints.txt` **limita a versão** das transitivas durante a resolução, mas sozinho não solicita sua instalação. Um pin controla a resolução de versões, não congela sistema operacional, ABI, disponibilidade de wheels nem as fontes externas. **Atualização posterior:** instalação, `pip check` e 41 testes offline foram aprovados no CI Ubuntu; isso não valida ETL real Linux nem instalação multiplataforma em qualquer versão, e `tzdata` pode ser resolvido conforme marcadores de plataforma.
 
 ## Comandos de reprodução (raiz do repositório)
 
@@ -37,7 +37,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
 ```
 
-Linux, **instruções propostas e ainda não testadas**:
+Linux, **instruções de execução manual real ainda não testadas** (somente instalação e testes offline executados no CI):
 
 ```bash
 python3.13 -m venv .venv
@@ -66,4 +66,4 @@ export MUNICIPIOS_COMPLEMENTARES_REF=975a51d6f2e7a9ee22a734a42ebd624263812f0c
 
 Git: `.gitignore` protege ambientes locais, `.env`, dados, Parquet, bancos, logs, arquivos temporários e chaves; `.gitattributes` indica LF para arquivos de texto de projeto, **sem `git add --renormalize`**. Ignorar não remove arquivos já rastreados; revisar `git ls-files` antes de futura publicação. Arquivos `docs/`, `tests/`, `src/quality.py` e outros ainda não rastreados devem ser incluídos apenas mediante autorização de `git add`/commit. Não há workflow CI criado nesta etapa. O README não atribui licença MIT ao projeto ou ao IBGE; a licença da [fonte complementar](../03-dados/fontes-de-dados.md) não autoriza afirmar licença específica da API IBGE.
 
-**Atualização posterior — 04.3:** imports não abrem mais arquivos; o logging é configurado explicitamente quando há execução. A suíte passou de 24 para 31 e depois 33 testes offline, incluindo falhas HTTP/I/O, interrupção e duas ordens de imports em subprocessos. `wsl --list --quiet` não listou distribuição utilizável (ajuda exibida, código 1); Linux continua **não validado**, previsto para etapa futura/CI autorizada. Isso não altera a evidência histórica da instalação limpa de 04.2. Gerações imutáveis, `current.json`, lock e CI permanecem propostas; não se demonstrou publicação coordenada, concorrência nem recuperação após crash. [Falhas e resultados](testes-e-validacao.md).
+**Registro histórico — 04.3:** imports não abrem mais arquivos; logging é configurado explicitamente quando há execução. A suíte passou de 24 para 31 e depois 33 testes offline, incluindo falhas HTTP/I/O, interrupção e duas ordens de imports em subprocessos. `wsl --list --quiet` não listou distribuição utilizável (ajuda exibida, código 1). **Posteriormente**, gerações com `current.json` e lock foram implementadas e testadas com sintéticos, e o CI Ubuntu passou 41 testes offline. ETL real Linux, concorrência distribuída e recuperação após crash **não** foram demonstrados. [Falhas e resultados](testes-e-validacao.md).
