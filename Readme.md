@@ -2,11 +2,20 @@
 
 **Engenharia de Dados · Análise de Dados · Business Intelligence**
 
-![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white) ![Pandas](https://img.shields.io/badge/Pandas-ETL-150458?logo=pandas&logoColor=white) ![DuckDB](https://img.shields.io/badge/DuckDB-SQL-FFF000?logo=duckdb&logoColor=black) ![Parquet](https://img.shields.io/badge/Parquet-colunar-455A64) ![Power BI local (texto)](https://img.shields.io/badge/Power%20BI-local-F2C811) [![MIT — código autoral](https://img.shields.io/badge/licen%C3%A7a-MIT-2ea44f)](LICENSE) [![CI offline — run aprovado](https://img.shields.io/badge/CI%20offline-run%20aprovado-2ea44f?logo=githubactions&logoColor=white)](https://github.com/Nathalia1208/public-data-etl-pipeline/actions/runs/46922075625)
+![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white) ![Pandas](https://img.shields.io/badge/Pandas-ETL-150458?logo=pandas&logoColor=white) ![DuckDB](https://img.shields.io/badge/DuckDB-SQL-FFF000?logo=duckdb&logoColor=black) ![Parquet](https://img.shields.io/badge/Parquet-colunar-455A64) ![Power BI local (texto)](https://img.shields.io/badge/Power%20BI-local-F2C811) [![MIT — código autoral](https://img.shields.io/badge/licen%C3%A7a-MIT-2ea44f)](LICENSE) [![CI offline — run aprovado](https://img.shields.io/badge/CI%20offline-run%20aprovado-2ea44f?logo=githubactions&logoColor=white)](https://github.com/Nathalia1208/public-data-etl-pipeline/actions/runs/48847278935)
 
-Projeto de portfólio **end-to-end** sobre o cadastro de municípios brasileiros: extrai duas fontes públicas, trata e valida dados com Python/Pandas, integra por chave no DuckDB, disponibiliza Parquet particionado e explora os resultados com SQL e um dashboard Power BI **local**. O foco é transformar dados cadastrais em indicadores territoriais e de qualidade sem confundir códigos com números, ausência de informação com ausência de correspondência ou uma coleta histórica com uma série temporal.
+Portfólio de **Engenharia de Dados, Análise de Dados e BI** sobre municípios brasileiros. Um ETL em Python integra duas fontes por identificador, verifica a qualidade da carga em DuckDB e gera Parquet; consultas SQL e um dashboard Power BI **local** exploram território, cadastro e cobertura das fontes. O painel não é publicado e os dados não representam população nem uma série temporal.
 
-> **Estado do projeto:** Fases 1–6 aprovadas nos respectivos escopos; a Fase 6 teve aceite visual e funcional da responsável no Power BI Desktop. A auditoria 07.1 e a documentação 07.2 foram concluídas; a publicação de novos artefatos depende de revisão e autorização. O [run do CI em Ubuntu 24.04/Python 3.13](https://github.com/Nathalia1208/public-data-etl-pipeline/actions/runs/46922075625) passou no commit `4f1c19a` com **41 testes offline e `pip check`**. É CI, **não CD**: não executa o ETL real nem valida a coleta em Linux. O dashboard e os dados reais não são distribuídos aqui.
+## Em números — recorte histórico, não metas
+
+| Evidência | Resultado e alcance |
+| --- | --- |
+| Coleta corrigida isolada de **01/12/2026** | **5.571** IDs municipais únicos, **27** UFs e **5** regiões; **100%** de cobertura por chave entre as duas fontes *naquela coleta*. |
+| Qualidade cadastral | **998** códigos SIAFI com zero inicial preservados como texto após a correção; **32** divergências ordinais de nomes entre fontes, sem presumir erro oficial. |
+| Power BI **local** | **5** páginas, **50** medidas DAX, **146** visuais; inventário estrutural e aceite visual/funcional, **não** certificação das medidas sob todos os filtros. |
+| [CI Ubuntu 24.04 / Python 3.13](https://github.com/Nathalia1208/public-data-etl-pipeline/actions/runs/48847278935) | Execução #2 **Success** no commit `5b3a923`: **41** testes offline e `pip check`; não executa o ETL real nem valida coleta em Linux. |
+
+**O que está disponível aqui:** código, testes, SQL, templates M/DAX e documentação; **não** o PBIP, capturas ou dados reais. [Resultados e validação detalhados](docs/04-engenharia/testes-e-validacao.md) · [Escopo de licença e créditos](docs/06-portfolio/creditos-fontes-e-licencas.md).
 
 ## Objetivos e perguntas analíticas
 
@@ -18,20 +27,29 @@ Projeto de portfólio **end-to-end** sobre o cadastro de municípios brasileiros
 ## Arquitetura e fluxo ETL
 
 ```mermaid
-flowchart LR
-  I["API IBGE · JSON"] --> E["Requests · extract"]
-  C["CSV complementar · GitHub"] --> E
-  E --> R["raw · geração UUID"]
-  R --> T["Pandas · transform"]
-  T --> Q{"Schema, IDs, geografia e SIAFI válidos?"}
-  Q -- "não" --> F["Falha registrada · sem nova seleção"]
-  Q -- "sim" --> P["processed · CSV"]
-  P --> D[("DuckDB · LEFT JOIN por ID")]
-  D --> V["Validar grão, reconciliação e Parquet relido"]
-  V --> A["Parquet por UF · manifesto + JSONL"]
-  A --> S["current.json · selecionar geração validada"]
-  H["Coleta corrigida isolada · histórica"] --> B["Power Query + DAX · dashboard local"]
-  S -. "leitor BI automático ainda não implementado" .-> B
+flowchart TB
+  subgraph fontes["1 · Fontes"]
+    direction LR
+    I["API IBGE · JSON"]
+    C["CSV complementar · GitHub"]
+  end
+  subgraph pipeline["2 · ETL geracional · validado com sintéticos"]
+    direction LR
+    E["Extrair · Requests"] --> R["raw · UUID"] --> T["Transformar · Pandas"] --> Q{"IDs, schema e geografia válidos?"}
+    Q -->|não| F["Falha · sem nova seleção"]
+    Q -->|sim| P["processed · CSV"] --> D["DuckDB · LEFT JOIN"] --> V["Validar SIAFI, grão e Parquet relido"]
+  end
+  subgraph saidas["3 · Saídas e seleção"]
+    direction LR
+    A["Parquet por UF · manifesto · logs"] --> S["current.json · geração validada"]
+  end
+  subgraph bi["BI local · fluxo histórico separado"]
+    direction LR
+    H["Coleta corrigida isolada"] --> B["Power Query + DAX · cinco páginas"]
+  end
+  I --> E
+  C --> E
+  V --> A
 ```
 
 O comando normal `python src/main.py` cria uma pasta por execução em `data/generations/<uuid>/`, com entradas raw, CSVs processados, DuckDB, Parquet, logs e manifesto. Só após validação seleciona a geração por `data/current.json` sob lock local. **Essa publicação coordenada foi testada com dados sintéticos; as duas coletas reais históricas foram isoladas e não selecionaram uma geração.** O Power BI usa manualmente os artefatos da coleta isolada corrigida, não lê o ponteiro automaticamente. Não há transação global/crash-safe entre arquivos, banco e leitores. [Arquitetura completa e fluxo Mermaid](docs/02-arquitetura/arquitetura-atual.md) · [Contrato de publicação e recuperação](docs/04-engenharia/publicacao-coordenada.md).
@@ -89,7 +107,7 @@ Capturas poderão ser incluídas **em etapa futura**, após autorização e revi
 | Correção de SIAFI | Na primeira coleta, **998** códigos com zero inicial perderam o zero antes da carga; na segunda, **998** códigos com zero inicial foram preservados como texto. |
 | Comparação de nomes | **32** diferenças ordinais entre grafias na coleta corrigida; não representam necessariamente erros oficiais. |
 | Reconciliação inicial do modelo | Responsável conferiu no Desktop e no DuckDB **5.571 IDs únicos, 27 UFs e 5 regiões** na coleta corrigida; resultados sob filtros individuais não são certificados exaustivamente. |
-| Testes offline e auditoria 07.1 | **41 testes** do pipeline, **11 testes sintéticos BI**, `pip check`, 154 validações de schema PBIR e integridade de backup local por SHA-256. O CI histórico passou nos 41 testes offline; a auditoria do PBIP é local, não job do CI. |
+| Testes offline e auditoria 07.1 | **41 testes** do pipeline e `pip check` aprovados também no [CI #2](https://github.com/Nathalia1208/public-data-etl-pipeline/actions/runs/48847278935); **11 testes sintéticos BI**, 154 validações de schema PBIR e integridade de backup por SHA-256 são evidências **locais**, não parte do job. |
 
 O erro de SIAFI não aparecia na conferência DuckDB ↔ Parquet porque ambas as saídas já continham o valor convertido; comparar **desde o raw** revelou a perda. [Síntese histórica e correção](docs/03-dados/validacao-siafi-2026-12-01.md) · [Testes e escopo](docs/04-engenharia/testes-e-validacao.md) · [CI offline](docs/04-engenharia/integracao-continua.md).
 
@@ -145,7 +163,7 @@ As execuções históricas reais usaram `src/run_isolated.py`, que não selecion
 - **Distribuição:** a [licença MIT do projeto](LICENSE) cobre o código autoral e a documentação autoral, incluindo exemplos SQL e templates M/DAX, **não** concede direitos sobre dados brutos, tabelas reais derivadas, marcas, mapas ou visuais de terceiros. A [fonte complementar tem sua própria MIT](https://github.com/kelvins/Municipios-Brasileiros/blob/main/LICENSE), com aviso/licença a preservar em cópias ou partes substanciais; Natural Earth declara seus mapas em domínio público. A documentação da API IBGE consultada não apresentou licença explícita para republicar o dump integral; manter dumps e artefatos reais fora do Git enquanto se esclarece esse alcance. Indicadores agregados e imagens exigem avaliação individual de fonte, composição e atribuição. [Créditos, fontes e licenças](docs/06-portfolio/creditos-fontes-e-licencas.md).
 - **Engenharia:** fontes remotas podem mudar; o mecanismo de gerações só foi testado com dados sintéticos. Lock local e troca do ponteiro não garantem transação entre artefatos, lock distribuído ou durabilidade após interrupção abrupta. ETL real Linux e atualização automática do BI a partir do ponteiro continuam não demonstrados.
 - **BI:** aprovação visual/funcional não equivale a auditoria exaustiva de DAX sob filtros; semântica oficial de `capital`, DDD e fuso, edição/segurança do visual HTML e precisão cartográfica da malha não foram certificadas.
-- **Evolução:** ampliar cenários de testes e reconciliação sob filtros, validar execução real geracional quando autorizada, definir política de retenção e esclarecer licenças antes de qualquer publicação de artefatos. CI existe; **CD não foi implementado**. [Roadmap](docs/01-planejamento/roadmap.md) · [Aprendizados técnicos](docs/06-portfolio/aprendizados.md).
+- **Evolução:** ampliar a reconciliação sob filtros, validar execução real geracional quando autorizada e definir política de retenção. A publicação de código/documentação **não** autoriza distribuir dados ou imagens; CI existe, **CD não**. [Roadmap](docs/01-planejamento/roadmap.md) · [Aprendizados técnicos](docs/06-portfolio/aprendizados.md).
 
 ## Sobre a autora
 
